@@ -4,26 +4,29 @@ import FreeSimpleGUI as sg
 from pathlib import Path
 import json
 import traceback
-import shutil  
+import shutil
 import logging
-from typing import Optional 
+from typing import Optional
 
 
-APP_NAME = "MeuAppFiscal" 
+APP_NAME = "MeuAppFiscal"
 
 
 def get_app_data_path() -> Path:
     """
-    Retorna o caminho para a pasta de dados do aplicativo em AppData\Roaming.
+    Retorna o caminho para a pasta de dados do aplicativo.
+    Usa AppData\Roaming no Windows ou o diretório de trabalho atual em outros sistemas.
     Cria a pasta se ela não existir.
     """
     try:
-        
-        app_data_dir = Path(os.environ['APPDATA']) / APP_NAME
+        if 'APPDATA' in os.environ:
+            app_data_dir = Path(os.environ['APPDATA']) / APP_NAME
+        else:
+            app_data_dir = Path.cwd() / APP_NAME
         app_data_dir.mkdir(parents=True, exist_ok=True)
         return app_data_dir
     except Exception as e:
-        sg.popup_error(f"Erro Crítico: Não foi possível criar o diretório de dados em AppData.\n{e}", title="Erro de Permissão")
+        sg.popup_error(f"Erro Crítico: Não foi possível criar o diretório de dados.\n{e}", title="Erro de Permissão")
         sys.exit(1)
 
 def get_resource_path(relative_path: str) -> Path:
@@ -36,7 +39,7 @@ def get_resource_path(relative_path: str) -> Path:
             base_path = Path(sys._MEIPASS)
         else:
             base_path = Path(__file__).resolve().parent
-        
+
         return base_path / relative_path
     except Exception as e:
         sg.popup_error(f"Erro Crítico: Não foi possível localizar o caminho do recurso.\n{e}", title="Erro de Recurso")
@@ -72,12 +75,12 @@ try:
     config_obj = ConfigLoader(
         config_path=config_path,
         db_usuarios_path=db_usuarios_path,
-        icons_path=None, 
+        icons_path=None,
         base_path=DATA_PATH,
         db_empresas_path=db_empresas_path
     )
-    
-    
+
+
     setup_logging(config_obj.log_directory_path, config_obj.log_level, "SYSTEM")
 
 except Exception as e:
@@ -93,7 +96,7 @@ def initialize_data_files():
     Verifica se os arquivos de dados existem em AppData.
     Se não existirem, copia a "versão mestre" (de dentro do .exe) para lá.
     """
-    
+
     # --- database_usuarios.json ---
     if not db_usuarios_path.exists():
         logging.info(f"'database_usuarios.json' não encontrado em AppData. Copiando versão mestre...")
@@ -124,7 +127,7 @@ try:
     # Importar empresa_logic aqui para inicializar o banco
     from app import empresa_logic
 except ImportError as e:
-    
+
     logging.critical(f"Erro fatal: Não foi possível importar os módulos principais.\n{traceback.format_exc()}", exc_info=True)
     sg.popup_error(f"Erro fatal: Não foi possível importar os módulos principais.\n"
                    f"Detalhe do erro: {e}\n{traceback.format_exc()}",
@@ -136,12 +139,12 @@ if __name__ == "__main__":
     config = None # Define config no escopo mais amplo
     try:
         logging.info("Aplicação 'MeuAppFiscal' iniciada.")
-        
+
         initialize_data_files()
-        
+
         # Reutiliza o objeto config que já carregamos
-        config = config_obj 
-        
+        config = config_obj
+
         # Inicializa o banco de dados (o logger dentro dele vai funcionar)
         empresa_logic.inicializar_banco(config.db_empresas_path)
 
@@ -152,7 +155,7 @@ if __name__ == "__main__":
             sg.theme(config.theme_name)
         else:
             print(f"Aviso: Definição do tema '{config.theme_name}' inválida ou ausente no config.json. Usando tema padrão.")
-        
+
         # Instancia e roda o controlador principal
         controller = AppController(config)
         controller.run()
